@@ -205,15 +205,17 @@ const madeIn=(P,n,a,b)=>P.reduce((t,p)=>t+(p.n===n&&p.d>=a&&p.d<b?p.q:0),0);
 function counted(P,asOf,C){const L=demand(P,asOf),A=C.filter(c=>c.d<=addD(asOf,1)&&c.d>addD(asOf,-42)).sort((a,b)=>a.d<b.d?-1:1);
  for(const x of L){const K=A.filter(c=>c.m[x.n]!=null);if(!K.length||x.rest)continue;const z=K[K.length-1],a=K[0],w=gapD(a.d,z.d);
   if(w>=4){const u=a.m[x.n]+madeIn(P,x.n,a.d,z.d)-z.m[x.n];if(u>=0){x.rate=Math.max(.05,(u+x.rate*7)/(w+7));x.real=true}}
-  if(gapD(z.d,asOf)<=14){x.cnt=z.m[x.n];x.cntD=z.d;x.stock=Math.max(0,x.cnt+madeIn(P,x.n,z.d,addD(asOf,1))-x.rate*gapD(z.d,asOf))}}return L}
+  if(gapD(z.d,asOf)<=14){x.cnt=z.m[x.n];x.cntD=z.d;x.cntS=z.src?.[x.n];x.stock=Math.max(0,x.cnt+madeIn(P,x.n,z.d,addD(asOf,1))-x.rate*gapD(z.d,asOf))}}return L}
 function suggest(P,plan,asOf,mon,C=[]){const first=Math.max(0,gapD(mon,asOf)+(asOf>=mon?0:0)),lead=Math.max(0,gapD(asOf,mon)-1),out=[];
  for(const x of counted(P,asOf,C)){if(x.rest||x.gap>21)continue;const st=Math.max(0,x.stock-x.rate*(x.cntD?Math.max(0,gapD(asOf,mon)):lead))+plan.filter(p=>p.n===x.n&&!p.done).reduce((a,p)=>a+p.q,0),end=7-Math.max(0,first),need=x.rate*(end+BUF)-st,k=need<x.batch*.35?0:Math.max(1,Math.round(need/x.batch));out.push({...x,st,due:st/x.rate,need,k})}
  return out.sort((a,b)=>a.due-b.due||b.rate-a.rate)}
 /* 만든 젤라또는 냉동고에서 4~6시간 얼린 뒤 포제티로 옮기므로 다음 날부터 판다고 본다 */
 const LAG=1;
 /* 남은 양을 적은 메뉴가 계획대로 만들어도 그 주에 처음 모자라는 날 */
+/* 요일마다 나가는 양: 하루 평균을 1로 봤을 때 (일~토) */
+const DOW=[1.3,.7,.6,.8,.9,1.1,1.6];
 function shorts(P,plan,asOf,mon,C){const out=[],end=addD(mon,6);for(const x of counted(P,asOf,C)){if(!x.cntD||x.rest||x.gap>21)continue;let s=x.stock-(x.cntD<=asOf?madeIn(P,x.n,asOf,addD(asOf,1)):0),nx=x.stock-s;
- for(let d=asOf;d<=end;d=addD(d,1)){if(d>=mon&&s<x.rate*.5){out.push({n:x.n,d,rate:x.rate});break}s=Math.max(0,s-x.rate)+nx+plan.reduce((a,p)=>a+(p.n===x.n&&p.d===d&&!p.done?p.q:0),0);nx=0}}
+ for(let d=asOf;d<=end;d=addD(d,1)){const u=x.rate*DOW[dt(d).getDay()];if(d>=mon&&s<u*.5){out.push({n:x.n,d,rate:x.rate});break}s=Math.max(0,s-u)+nx+plan.reduce((a,p)=>a+(p.n===x.n&&p.d===d&&!p.done?p.q:0),0);nx=0}}
  return out.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:b.rate-a.rate)}
 function spread(S,first){const load=[0,0,0,0,0],R=[],tot=S.reduce((a,x)=>a+x.k*x.batch,0),cap=tot/(5-first)*1.15;const put=(x,lo,hi,c=cap)=>{let b=lo;for(let d=lo;d<=hi;d++)if(load[d]<load[b])b=d;if(load[b]+x.batch>c)for(let d=hi+1;d<5;d++)if(load[d]+x.batch<=cap){b=d;break}load[b]+=x.batch;R.push({day:b,n:x.n,q:x.batch});return b};
  for(const x of S){if(!x.k)continue;let d=put(x,first,Math.min(4,Math.max(first,first+Math.floor(x.due)-LAG)),x.due<1+LAG?cap*1.6:cap);for(let i=1;i<x.k;i++)d=put(x,Math.min(4,d+2),4)}return R}
@@ -224,7 +226,7 @@ const prodTabs=()=>`<div class="vs" style="--n:4">${[['plan','계획'],['order',
 /* 남은 양: 만들기 전에 세면 그날, 마감 뒤에 세면 다음 날 아침에 센 것으로 본다 */
 const isWk=d=>dt(d).getDay()%6===0;
 /* 같은 아침을 가리키는 기록이 둘이면 나중에 적은 것이 이긴다. 일요일 마감과 월요일 아침은 합친다. 토·일은 만들지 않으니 언제 적어도 마감 후로 본다 */
-const stocks=()=>{const B={};for(const c of all('stock')){if(!Object.keys(c.m||{}).length)continue;const w=c.w==='close'||isWk(c.d)?'close':'open',x={...c,w,cd:c.d,d:w==='close'?addD(c.d,1):c.d};const y=B[x.d];if(!y){B[x.d]=x;continue}const[o,n]=(x.at||0)>=(y.at||0)?[y,x]:[x,y];B[x.d]=o.cd===n.cd?n:{...n,m:{...o.m,...n.m}}}return Object.values(B)};
+const stocks=()=>{const B={};for(const c of all('stock')){if(!Object.keys(c.m||{}).length)continue;const w=c.w==='close'||isWk(c.d)?'close':'open',x={...c,w,cd:c.d,d:w==='close'?addD(c.d,1):c.d};x.src=Object.fromEntries(Object.keys(c.m).map(n=>[n,{cd:c.d,at:c.at}]));const y=B[x.d];if(!y){B[x.d]=x;continue}const[o,n]=(x.at||0)>=(y.at||0)?[y,x]:[x,y];B[x.d]=o.cd===n.cd?n:{...n,m:{...o.m,...n.m},src:{...o.src,...n.src}}}return Object.values(B)};
 /* 언제 센 건지는 앱이 정한다: 평일 오후 3시 전이고 오늘 만든 게 없으면 만들기 전, 아니면 마감 후. 적던 중에는 바뀌지 않는다 */
 const cw=()=>{const T=today();if(isWk(T))return'close';const o=over.stock[T],c=over.stock[T+'c'],now=Date.now(),H=72e5;if(c?.at&&now-c.at<H&&!(o?.at>c.at))return'close';if(o?.at&&now-o.at<H)return'open';return new Date().getHours()<15&&!all('prod').some(p=>p.d===T)?'open':'close'},ckey=()=>today()+(cw()==='close'?'c':'');
 const cntToday=()=>{const T=today(),c=over.stock[ckey()],o=over.stock[T];if(isWk(T)&&o?.m&&(o.at||0)>(c?.at||0))return{...o,w:'close'};return c?.m?c:{d:T,w:cw(),m:{}}};
@@ -268,7 +270,7 @@ let skip={};const saveSkip=async o=>{if(!await put('config','skip',{m:o}))return
 function resting(P,T,L){return demand(P,T).filter(x=>(x.rest||x.gap>21)&&x.gap<=120&&!L.some(p=>p.n===x.n)).map(x=>{const D=[...new Set(P.filter(p=>p.n===x.n&&p.d<=T&&p.q>0).map(p=>p.d))].sort(),G=D.slice(-7).map((d,i,a)=>i?gapD(a[i-1],d):0).slice(1).sort((a,b)=>a-b),h=G.length>>1,ev=D.length>=4?Math.round(G.length%2?G[h]:(G[h-1]+G[h])/2):0;
   return{...x,ev,call:ev>0&&x.gap>=14&&x.gap>ev&&x.gap<=45&&!(skip[x.n]>=x.last.d)}}).sort((a,b)=>a.gap-b.gap)}
 function vPlan(){const m=curMon(),L=planOf(m),T=today(),P=all('prod'),avg=sumq(P.filter(p=>p.d>addD(T,-28)&&p.d<=T))/4,past=firstDay(m)>4,C=past?[]:cands(m),D=[...WK.map((w,i)=>[addD(m,i),w]),...['토','일'].map((w,i)=>[addD(m,5+i),w])],now=C.filter(x=>x.k),ok=C.filter(x=>!x.k),Z=past?[]:resting(P,T,L),zc=Z.filter(x=>x.call),zz=Z.filter(x=>!x.call),zr=(x,t,b='')=>`<div class="cd ${b?'c3':''}"><div><b>${esc(x.n)}</b><small>${t}</small></div>${b}<button data-a="padd1" data-n="${esc(x.n)}" data-q="${x.batch}">+ ${f(x.batch)}kg</button></div>`;
- const row=x=>`<div class="cd"><div><b>${esc(x.n)}</b>${x.k&&x.due<1+LAG?'<em>급함</em>':''}<small>1주에 약 ${f(x.rate*7,0)||1}kg${x.real?' 나감':''} · ${x.cntD?`${md(x.cntD)} 아침 기준 ${tg(x.cnt)} 남음`:`마지막 ${md(x.last.d)}`} · ${x.st<.5?'다 떨어졌을 때':`계획까지 합치면 약 ${f(Math.max(x.due,.5),0)||1}일치`}</small></div><button data-a="padd1" data-n="${esc(x.n)}" data-q="${x.batch}">+ ${f(x.batch)}kg</button></div>`;
+ const row=x=>`<div class="cd"><div><b>${esc(x.n)}</b>${x.k&&x.due<1+LAG?'<em>급함</em>':''}<small>1주에 약 ${f(x.rate*7,0)||1}kg${x.real?' 나감':''} · ${x.cntD?`${x.cntS?cntWhen(x.cntS):md(x.cntD)}에 ${tg(x.cnt)} 남음`:`마지막 ${md(x.last.d)}`} · ${x.st<.5?'다 떨어졌을 때':`계획까지 합치면 약 ${f(Math.max(x.due,.5),0)||1}일치`}</small></div><button data-a="padd1" data-n="${esc(x.n)}" data-q="${x.batch}">+ ${f(x.batch)}kg</button></div>`;
  const wx=mixRate([...L,...P.filter(p=>p.d>=m&&p.d<=addD(m,6)&&!L.some(x=>x.done===p.id))]);
  return`<div class="row" style="flex-wrap:nowrap;justify-content:space-between"><button data-a="pwk" data-v="-7" aria-label="지난주">‹</button><h2 style="margin:0;text-align:center">${md(m)}(월) ~ ${md(addD(m,6))}(일)</h2><button data-a="pwk" data-v="7" aria-label="다음 주">›</button></div>
  <div class="tot" style="display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:6px"><div><b>${f(sumq(L))}kg</b><small>이 주 계획</small></div><div><b>${f(avg,0)}kg</b><small>요즘 1주</small></div><div><b>${new Set(L.map(p=>p.n)).size}가지</b><small>메뉴</small></div>${coCell(wx.r,'평균 원가율')}</div>${mixNote(wx,'이 주 재료비')}
