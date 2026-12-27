@@ -55,6 +55,9 @@ const emu=a=>{if(window.__AUTH_EMU)connectAuthEmulator(a,window.__AUTH_EMU,{disa
 /* 직원마다 볼 수 있는 화면 (tabs 가 없으면 전부) */
 const TABS=[['recipes','레시피'],['plan','생산: 계획'],['order','생산: 발주'],['log','생산: 기록'],['stat','생산: 분석'],['ingredients','재료'],['targets','기준']],SUB=['plan','order','log','stat'],cost=v=>v.role==='owner'||(v.cost??v.role==='editor'),has=t=>!me||me.role==='owner'||(t!=='ingredients'||cost(me))&&(!Array.isArray(me.tabs)||me.tabs.includes(t)),canV=v=>v==='manage'||(v==='production'?SUB.some(has):has(v==='recipe'?'recipes':v));
 window.WEB={has,ro:()=>me?.role==='staff'||me?.role==='view',look:()=>me?.role==='view',view:v=>canV(v)?v:['recipes','production','ingredients','targets'].find(canV)||'manage',sub:v=>has(v)?v:SUB.find(has),nsub:()=>SUB.filter(has).length,mount,title:()=>me?.role==='owner'?'관리':'내 계정',can:()=>me?.role};
+/* 새 버전이 올라오면 저절로 새로 연다 (글자를 적는 중이거나 저장 안 한 레시피가 있으면 기다린다) */
+const fresh=async()=>{try{const v=(await(await fetch('ver.txt',{cache:'no-store'})).text()).trim();if(!/^\d+$/.test(v)||!window.VER||v===window.VER||sessionStorage.getItem('v')===v)return;if(document.activeElement?.matches('input,textarea,select')||/"dirty":true/.test(localStorage.getItem('gelato1')||''))return;sessionStorage.setItem('v',v);await fetch('./',{cache:'reload'});location.reload()}catch(e){}};
+fresh();document.addEventListener('visibilitychange',()=>{if(!document.hidden)fresh()});
 /* config.js 에 Firebase 코드를 통째로 붙여 넣어도 필요한 값만 골라 읽는다 */
 const pickCfg=t=>{const o={};for(const k of['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId']){const m=t.match(new RegExp(k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'));if(m)o[k]=m[1]}return o};
 (async()=>{show('<p>불러오는 중이에요.</p>');try{cfg=window.FB_CONFIG?.projectId?window.FB_CONFIG:pickCfg(await(await fetch('config.js',{cache:'no-store'})).text())}catch(e){return show('<p role="alert">인터넷 연결을 확인하고 다시 열어 주세요.</p>')}

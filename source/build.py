@@ -21,7 +21,10 @@ R(" ask:()=>{"," ask:()=>{if(WEB.ro())return toast('레시피를 고칠 권한�
 R(" new:()=>{"," new:()=>{if(WEB.ro())return toast('레시피를 고칠 권한이 없어요.');")
 R("ing:d=>{if(","ing:d=>{if(!WEB.has('ingredients'))return toast('재료 화면은 볼 수 없게 되어 있어요.');if(")
 R("async function put(k,id,d){","async function put(k,id,d){if(WEB.look()){toast('보기만 할 수 있는 아이디예요.');return false}if(WEB.ro()&&!['prod','plan','stock'].includes(k)&&!(k==='config'&&id==='have')){toast('고칠 권한이 없어요.');return false}")
-i=s.index('<script');s=s[:i]+'<script src="boot.js"></script>'+s[i:]
+i=s.index('<script');import time
+V=str(int(time.time()))
+s=s[:i]+f'<script>window.VER="{V}"</script><script src="boot.js?{V}"></script>'+s[i:]
+open('site/ver.txt','w').write(V)
 s=s.replace('src="logo.png"','src="logo.png?2"');open('site/index.html','w').write(s)
 subprocess.run(['npx','esbuild','src/boot.js','--bundle','--minify','--format=iife','--target=es2021','--outfile=site/boot.js','--log-level=error'],check=True)
 shutil.copy('logo-clean.png','site/logo.png');shutil.copy('firestore.rules','site/../firestore.rules') if False else None
