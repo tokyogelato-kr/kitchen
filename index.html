@@ -264,7 +264,7 @@ ${[['설탕','× 1','× 1'],['포도당','× 0.64','× 1.8'],['우유·크림','
 <div class="cc"><b>퓨어코코아 구하기</b><br>초콜릿: 코코아빈 % + 코코아버터 % − 지방 %<br>코코아가루: 100 − 지방 %<br><small>코코아빈 안에 버터가 들어 있어서 지방을 꼭 빼야 해요.</small></div>
 <div class="cc"><b>예: 아라과니 100g</b><br>퓨어코코아 = 62.46 + 10.3 − 44 = 28.76<br>PAC = 27 − 44×0.51 − 28.76×1.02 = <b>-24.8</b></div><div id="web"></div></main>`}
 function render(top){const A=$('#app');
- if(err)A.innerHTML=head('젤라또 배합 계산기')+`<main><p>${esc(err)}</p></main>`;
+ if(err)A.innerHTML=head('젤라또 배합 계산기')+`<main><p>${esc(err)}</p><button class="p" style="width:100%" onclick="location.reload()">다시 불러오기</button></main>`;
  else if(got.size<4)return;
  else{index();const v=S.view==='recipe'&&!S.draft?'recipes':S.view;
   A.innerHTML=v==='recipe'?vRec():v==='production'?vProd():v==='ingredients'?vIng():v==='targets'?vTar():vList();

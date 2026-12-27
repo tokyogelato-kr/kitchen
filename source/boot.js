@@ -1,17 +1,23 @@
 import {initializeApp,deleteApp} from 'firebase/app';
 import {getAuth,initializeAuth,inMemoryPersistence,connectAuthEmulator,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,signOut,updatePassword,reauthenticateWithCredential,EmailAuthProvider} from 'firebase/auth';
 import * as real from 'firebase/firestore';
-const fs=window.__FS||real,DOM='@tokyogelato.example',OWNER='owner',COLS=['base','recipes','ingredients','config','prices','prod','plan','stock'];
+import * as lite from 'firebase/firestore/lite';
+const fs=window.__FS||real,li=window.__LITE||window.__FS||lite,DOM='@tokyogelato.example',OWNER='owner',COLS=['base','recipes','ingredients','config','prices','prod','plan','stock'];
 const $=s=>document.querySelector(s),mail=i=>i.trim().toLowerCase()+DOM,esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const okId=i=>/^[a-z0-9._-]{3,20}$/.test(i),show=h=>{let g=$('#gate');if(!h){g?.remove();document.body.classList.remove('gated');return}if(!g){g=document.createElement('div');g.id='gate';document.body.append(g)}document.body.classList.add('gated');g.innerHTML=`<div class="gb"><img src="logo.png?2" alt="" width="72" height="72"><h1>도쿄젤라또</h1>${h}</div>`;return g};
 const MSG={'auth/invalid-credential':'아이디나 비밀번호가 맞지 않아요.','auth/user-not-found':'아이디나 비밀번호가 맞지 않아요.','auth/wrong-password':'아이디나 비밀번호가 맞지 않아요.','auth/too-many-requests':'여러 번 틀려서 잠시 막혔어요. 몇 분 뒤에 다시 해 주세요.','auth/network-request-failed':'인터넷 연결을 확인해 주세요.','auth/email-already-in-use':'이미 있는 아이디예요. 다른 아이디로 만들어 주세요.','auth/weak-password':'비밀번호는 6자 이상으로 해 주세요.','permission-denied':'권한이 없어요.'},say=e=>MSG[e?.code]||'잘 안 됐어요. 잠시 뒤 다시 해 주세요.';
-let cfg=null;let fdb,auth,me=null,startApp;
+let cfg=null;let fdb,ldb,auth,me=null,startApp;
 window.claude={hot:{ready:f=>{startApp=f;tryStart()},snapshot(){}},use:async()=>shim};
 let ready=false;const tryStart=()=>{if(ready&&startApp){const f=startApp;startApp=null;show('');f()}};
 /* 문서는 {j: 내용(JSON), by: 고친 사람, at: 시각} 으로 저장한다 */
 const un=d=>{const v=d.data();return v?JSON.parse(v.j):undefined},ref=p=>fs.doc(fdb,...p.split('/')),wrap=(p,o)=>fs.setDoc(ref(p),{j:JSON.stringify(o),by:me.name,at:fs.serverTimestamp()});
-const shim={collection:c=>({onSnapshot:(f,bad)=>fs.onSnapshot(fs.collection(fdb,c),s=>f({docs:s.docs.map(d=>{const v=un(d);return{id:d.id,data:()=>v}}),metadata:s.metadata}),bad)}),
- doc:p=>({onSnapshot:(f,bad)=>fs.onSnapshot(ref(p),s=>{const x=s.exists(),v=x?un(s):undefined;f({exists:x,data:()=>v})},bad),set:o=>navigator.onLine===false?Promise.reject(new Error('offline')):wrap(p,o)})};
+/* 실시간 연결이 3초 안에 안 오면(아이폰에서 가끔 멈춤) 일반 방식으로 한 번 받아 온다 */
+const lref=p=>li.doc(ldb,...p.split('/'));
+function watch(target,once,give,bad){let done=false,live=false,n=0;const pull=async()=>{if(live)return;try{const r=await once();if(!live){done=true;give(r)}}catch(e){if(live)return;if(e?.code==='permission-denied')return done||bad?.(e);if(++n<4)setTimeout(pull,3000)}};
+ const t=setTimeout(pull,3000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!live)pull()});
+ return fs.onSnapshot(target,s=>{if(s.metadata?.fromCache&&!live)return;live=true;clearTimeout(t);give(s)},e=>{if(!done)bad?.(e)})}
+const shim={collection:c=>({onSnapshot:(f,bad)=>watch(fs.collection(fdb,c),()=>li.getDocs(li.collection(ldb,c)),s=>f({docs:s.docs.map(d=>{const v=un(d);return{id:d.id,data:()=>v}}),metadata:{fromCache:false}}),bad)}),
+ doc:p=>({onSnapshot:(f,bad)=>watch(ref(p),()=>li.getDoc(lref(p)),s=>{const x=s.exists(),v=x?un(s):undefined;f({exists:x,data:()=>v})},bad),set:o=>navigator.onLine===false?Promise.reject(new Error('offline')):wrap(p,o)})};
 async function dump(){const o={};for(const c of COLS)for(const d of(await fs.getDocs(fs.collection(fdb,c))).docs)o[c+'/'+d.id]=un(d);return{app:'tokyogelato',v:1,at:new Date().toISOString(),docs:o}}
 async function load(file,tell){const x=JSON.parse(await file.text());if(x.app!=='tokyogelato'||!x.docs)throw new Error('bad');const L=Object.entries(x.docs).filter(([p])=>COLS.includes(p.split('/')[0])&&p.split('/').length===2);let n=0;for(const[p,o]of L){await wrap(p,o);tell(`${++n} / ${L.length}`)}return n}
 function login(m=''){const g=show(`<form><label>아이디<input id="g-id" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label><label>비밀번호<input id="g-pw" type="password" autocomplete="current-password" required></label><p id="g-m" role="alert">${esc(m)}</p><button class="p">들어가기</button></form>`);
@@ -20,9 +26,9 @@ function first(){const g=show('<p>처음 한 번만 하면 돼요. 받은 <b>데
  g.querySelector('input').onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.disabled=true;try{await load(f,t=>$('#g-m').textContent='넣는 중이에요. 화면을 끄지 마세요. '+t);enter()}catch(x){$('#g-m').textContent=x.message==='bad'||x instanceof SyntaxError?'이 앱의 데이터 파일이 아니에요.':say(x);e.target.disabled=false}}}
 const enter=()=>{ready=true;tryStart()};
 async function who(u){if(!u){if(me){window.claude.hot.off=1;try{localStorage.removeItem('gelato1')}catch(e){}return location.reload()}return login()}
- const id=u.email.slice(0,-DOM.length);try{if(id===OWNER){me={uid:u.uid,id,name:'사장님',role:'owner'};const s=await fs.getDoc(ref('base/recipes'));return s.exists()?enter():first()}
-  const m=await fs.getDoc(ref('members/'+u.uid));if(!m.exists()){me=null;await signOut(auth);return login('들어올 수 없는 아이디예요. 사장님께 확인해 주세요.')}
-  me={uid:u.uid,id,...m.data()};fs.onSnapshot(ref('members/'+u.uid),s=>{if(!s.exists())signOut(auth)},()=>signOut(auth));enter()}
+ const id=u.email.slice(0,-DOM.length);try{if(id===OWNER){me={uid:u.uid,id,name:'사장님',role:'owner'};const s=await li.getDoc(lref('base/recipes'));return s.exists()?enter():first()}
+  const m=await li.getDoc(lref('members/'+u.uid));if(!m.exists()){me=null;await signOut(auth);return login('들어올 수 없는 아이디예요. 사장님께 확인해 주세요.')}
+  me={uid:u.uid,id,...m.data()};fs.onSnapshot(ref('members/'+u.uid),s=>{if(!s.exists()&&!s.metadata?.fromCache)signOut(auth)},()=>signOut(auth));enter()}
  catch(e){show(`<p role="alert">${say(e)}</p><button class="p" id="g-r">다시 하기</button>`).querySelector('#g-r').onclick=()=>location.reload()}}
 /* 기준 탭 맨 아래: 내 계정, 직원, 백업 */
 const ROLE={editor:'모두 고칠 수 있음',staff:'생산만 적을 수 있음'};let sure='';
@@ -42,4 +48,4 @@ window.WEB={mount,can:()=>me?.role};
 const pickCfg=t=>{const o={};for(const k of['apiKey','authDomain','projectId','storageBucket','messagingSenderId','appId']){const m=t.match(new RegExp(k+'["\']?\\s*:\\s*["\']([^"\']+)["\']'));if(m)o[k]=m[1]}return o};
 (async()=>{show('<p>불러오는 중이에요.</p>');try{cfg=window.FB_CONFIG?.projectId?window.FB_CONFIG:pickCfg(await(await fetch('config.js',{cache:'no-store'})).text())}catch(e){return show('<p role="alert">인터넷 연결을 확인하고 다시 열어 주세요.</p>')}
  if(!cfg.projectId||!cfg.apiKey)return show('<p>아직 연결 설정이 끝나지 않았어요.</p>');
- const app=initializeApp(cfg);auth=getAuth(app);emu(auth);fdb=fs.getFirestore(app);onAuthStateChanged(auth,who)})();
+ const app=initializeApp(cfg);auth=getAuth(app);emu(auth);fdb=fs.initializeFirestore?fs.initializeFirestore(app,{experimentalForceLongPolling:true}):fs.getFirestore(app);ldb=li.getFirestore(app);onAuthStateChanged(auth,who)})();
