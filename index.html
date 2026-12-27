@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>젤라또 배합 계산기</title>
-<meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="도쿄젤라또"><meta name="theme-color" content="#ffffff"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="도쿄젤라또"><meta name="theme-color" content="#ffffff"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png?2"><link rel="icon" href="icon.png?2">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 :root{color-scheme:light;--bg:#fff;--ink:#1f2322;--soft:#5c6361;--base:#f3f4f4;--head:#fff;--tint:#f3f4f4;--line:#dfe2e1;--hot:#2f6650;--on:#fff;--nav:#fff;--bad:#c22f1f;--ok:#22704d;--okbg:#a5d3ba}
@@ -90,7 +90,7 @@ function sums(r,t){return`<span>총량 <strong>${f(t.q)}g</strong></span><span>�
 function warns(t){const u=a=>[...new Set(a)];let h='';
  if(t.nov.length)h+=`<div class="warn"><b>성분 값이 없어 0으로 계산했어요</b><br>${u(t.nov).map(n=>`<button data-a="ing" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
  if(t.noc.length)h+=`<div class="warn"><b>가격이 없어 원가에서 빠졌어요</b><br>${u(t.noc).map(n=>`<button data-a="ing" data-n="${esc(n)}">${esc(n)}</button>`).join('')}</div>`;return h}
-const head=(t,x='')=>`<header><div><div class="row" style="flex-wrap:nowrap"><img class="logo" src="logo.png" alt="도쿄젤라또"><h1>${t}</h1></div>${x}</div></header>`;
+const head=(t,x='')=>`<header><div><div class="row" style="flex-wrap:nowrap"><img class="logo" src="logo.png?2" alt="도쿄젤라또"><h1>${t}</h1></div>${x}</div></header>`;
 function vList(){return head('젤라또 배합 계산기',`<div class="row" style="margin-top:8px"><input id="q" class="grow" type="search" placeholder="레시피나 재료 검색" aria-label="레시피 검색" value="${esc(S.q)}"><button class="p" data-a="new">새 레시피</button></div>`)+
 `<main><div class="row" style="margin-bottom:6px">${[['main','완성 레시피'],['test','TEST']].map(([v,l])=>`<button class="grow" data-a="box" data-v="${v}" aria-pressed="${curBox()===v}">${l} ${rows(v).length}</button>`).join('')}</div><div class="row">${[['','전체'],['gelato','젤라또'],['sorbet','소르베']].map(([v,l])=>`<button data-a="kind" data-v="${v}" aria-pressed="${S.kind===v}">${l} ${rows(curBox(),v).length}</button>`).join('')}<button data-a="byc" aria-pressed="${!!S.byc}">원가율</button></div>${S.draft&&S.dirty?`<div class="warn">저장하지 않은 레시피가 있어요: <b>${esc(S.draft.name||'이름 없음')}</b><br><button data-a="resume">이어서 하기</button></div>`:''}<div id="list"></div></main>`}
 const locked=()=>!!S.id&&!!S.draft&&boxOf(S.draft)==='main'&&!S.unlock;

@@ -1,1 +1,1 @@
-{"name":"도쿄젤라또","short_name":"도쿄젤라또","start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icon.png","sizes":"512x512","type":"image/png"}]}
+{"name":"도쿄젤라또","short_name":"도쿄젤라또","start_url":"./","scope":"./","display":"standalone","background_color":"#ffffff","theme_color":"#ffffff","icons":[{"src":"icon.png?2","sizes":"512x512","type":"image/png"}]}
