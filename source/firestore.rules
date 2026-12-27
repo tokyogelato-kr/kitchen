@@ -1,0 +1,42 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function owner() { return request.auth != null && request.auth.token.email == 'owner@tokyogelato.example'; }
+    function me() { return /databases/$(db)/documents/members/$(request.auth.uid); }
+    function member() { return owner() || (request.auth != null && exists(me())); }
+    function role() { return get(me()).data.role; }
+    function tabs() { return get(me()).data.get('tabs', null); }
+    function editor() { return owner() || (member() && role() == 'editor'); }
+    function maker() { return editor() || (member() && role() == 'staff'); }
+    function kitchen() { return owner() || (member() && role() in ['editor', 'staff', 'view', 'count']); }
+    function cook() { return editor() || (member() && role() in ['staff', 'view'] && (tabs() == null || tabs().hasAny(['recipes', 'order']))); }
+    function money() { return owner() || (cook() && get(me()).data.get('cost', role() == 'editor') == true); }
+
+    match /members/{uid} {
+      allow read: if owner() || (request.auth != null && request.auth.uid == uid);
+      allow write: if owner();
+    }
+
+    match /base/{id} { allow read: if cook() || (kitchen() && id == 'prod'); allow write: if owner(); }
+    match /recipes/{id} { allow read: if cook(); allow write: if editor(); }
+    match /ingredients/{id} { allow read: if cook(); allow write: if editor(); }
+    match /prices/{id} { allow read: if money(); allow write: if editor(); }
+    match /config/{id} { allow read: if kitchen(); allow write: if editor() || (maker() && id == 'have'); }
+    match /prod/{id} { allow read: if kitchen(); allow write: if maker(); }
+    match /plan/{id} { allow read: if kitchen(); allow write: if maker(); }
+    match /stock/{id} { allow read: if kitchen(); allow write: if maker() || (member() && role() == 'count'); }
+
+    match /roster/{id} { allow read: if member(); allow write: if owner(); }
+    match /rinfo/{id} { allow read: if member(); allow write: if owner(); }
+    match /hall_days/{id} { allow read, write: if owner(); }
+    match /hall_people/{id} { allow read, write: if owner(); }
+    match /hall_tpl/{id} { allow read, write: if owner(); }
+    match /hall_cfg/{id} { allow read, write: if owner(); }
+    match /offs/{id} {
+      allow read: if owner() || (member() && resource.data.uid == request.auth.uid);
+      allow create: if owner() || (member() && request.resource.data.uid == request.auth.uid && request.resource.data.st == 'req' && request.resource.data.keys().hasOnly(['j', 'by', 'at', 'uid', 'st']) && request.resource.data.j is string && request.resource.data.j.size() < 600);
+      allow update: if owner();
+      allow delete: if owner() || (member() && resource.data.uid == request.auth.uid && resource.data.st == 'req');
+    }
+  }
+}
