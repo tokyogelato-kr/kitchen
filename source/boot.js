@@ -50,6 +50,8 @@ async function load(file,tell){const x=JSON.parse(await file.text());if(x.app!==
  const M=L.filter(([p])=>!has.has(p)&&!to[p.split('/')[1]]);for(let i=0;i<M.length;i+=12){await Promise.all(M.slice(i,i+12).map(([p,o])=>wrap(p,o)));n=Math.min(M.length,i+12);tell(`${n} / ${M.length}`)}
  /* 전에 넣은 파일에서 잘못된 곳만 고친다. set: 바꿀 항목, who: 근무 id별 사람. 처음 값(was) 그대로일 때만 */
  for(const[p,f]of Object.entries(x.fix||{})){if(!has.has(p))continue;const d=await li.getDoc(lref(p));if(!d.exists())continue;const o=un(d);let c=0;for(const k in f.set||{})if((JSON.stringify(o[k])===JSON.stringify(f.was?.[k])||f.any?.[k]?.includes(o[k]))&&JSON.stringify(o[k])!==JSON.stringify(f.set[k])){o[k]=f.set[k];c=1}for(const y of o.s||[])if(f.who?.[y.id]&&y.p===f.from){y.p=f.who[y.id];c=1}if(c){await wrap(p,o);n++}}
+ /* 매뉴얼: 사장님이 고치지 않은 글만 새 글로 바꾼다 */
+ if(x.man&&has.has('hall_cfg/manual')){const o=un(await li.getDoc(lref('hall_cfg/manual'))),S=x.docs['hall_cfg/manual'].s;let c=0;for(const y of o.s||[]){const w=S.find(z=>z.id===y.id);if(w&&x.man[y.id]===y.x){y.t=w.t;y.x=w.x;c++}}if(c){await wrap('hall_cfg/manual',o);n+=c}}
  /* 다 들어갔는지 서버에서 다시 센다 */
  if(M.length){tell('확인하는 중');const now=new Set;for(const c of new Set(M.map(([p])=>p.split('/')[0])))for(const d of(await li.getDocs(li.collection(ldb,c))).docs)now.add(c+'/'+d.id);const gone=M.filter(([p])=>!now.has(p)).length;if(gone)throw Object.assign(new Error('part'),{gone})}
  return n}for(const[p,o]of L){await wrap(p,o);tell(`${++n} / ${L.length}`)}return n}
