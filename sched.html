@@ -37,7 +37,7 @@ dialog{border:0;border-radius:16px 16px 0 0;margin:auto auto 0;width:100%;max-wi
 <div id="app"><header><div><h1>근무표</h1></div></header><main><p>근무표를 불러오는 중이에요.</p></main></div>
 <nav aria-label="메뉴"></nav>
 <dialog id="dlg" aria-label="편집"></dialog><div id="toast" role="status" hidden></div>
-<script>window.VER="1798643931";window.PAGE="sched"</script><script src="boot.js?1798643931"></script>
+<script>window.VER="1798644069";window.PAGE="sched"</script><script src="boot.js?1798644069"></script>
 <script>
 {
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
@@ -62,6 +62,7 @@ const list=k=>Object.entries(D[k]).filter(([,v])=>!v.del).map(([id,v])=>({...v,i
 const LIVE=addD(today(),-120);let from=LIVE,Old={},ldg=false;
 const early=()=>RO()?'9':S.view==='month'?addD((S.ym||today().slice(0,7))+'-01',-7):S.view==='week'||!S.view?addD(curMon(),-7):'9';
 async function older(d){if(ldg)return;ldg=true;const a=addD(d,-90);try{const R=await WEB.range(a,from);Object.assign(Old,R);from=a;D.days={...Old,...D.days}}catch(e){toast('지난 근무를 불러오지 못했어요. 연결을 확인해 주세요.');if(S.view==='month')S.ym='';else S.mon=''}finally{ldg=false}render()}
+const twins=()=>Object.values(Object.groupBy?Object.groupBy(people(),p=>p.name.trim()):people().reduce((m,p)=>((m[p.name.trim()]??=[]).push(p),m),{})).filter(G=>G.length>1);
 const reqs=()=>list('offs').filter(o=>o.st==='req'&&o.b>=today());
 const people=()=>list('people').sort(byO),gone=p=>!!p?.quit&&(!p.out||p.out<today()),act=()=>people().filter(p=>!gone(p)),dot=d=>`${+d.slice(0,4)}.${+d.slice(5,7)}.${+d.slice(8)}`,ten=(a,b)=>{const x=dt(a),y=dt(b);let m=(y.getFullYear()-x.getFullYear())*12+y.getMonth()-x.getMonth()-(y.getDate()<x.getDate());m=Math.max(0,m);return m<1?`${Math.max(1,Math.round((y-x)/864e5)+1)}일`:(m>11?Math.floor(m/12)+'년'+(m%12?' ':''):'')+(m%12?m%12+'개월':'')},P=id=>D.people[id],nm=id=>P(id)?.name||'?',col=id=>COL[(P(id)?.c||0)%COL.length];
 const wage=p=>p?.wage||cfg.wage,isAl=x=>!x.p||P(x.p)?.role==='alba',day=d=>D.days[d]?.s||[],curMon=()=>S.on===today()&&S.mon?S.mon:mon(today()),week=m=>[...W].map((_,i)=>addD(m,i)),tpls=()=>list('tpl').sort(byO),curTpl=()=>tpls().find(t=>t.id===S.tid)||tpls()[0];
@@ -141,7 +142,7 @@ function vBase(){const t=curTpl();if(!t)return head('기본표')+'<main><p>기�
  <h2>이 기본표</h2><label>이름<input id="tname" value="${esc(t.n)}"></label><div class="row" style="margin-top:8px"><button data-a="tcopy" class="g">복사해서 새로 만들기</button><button class="t bad" data-a="tdel">삭제</button></div><small>기본표를 고쳐도 이미 채운 주는 바뀌지 않아요.</small></main>`}
 
 function vStaff(){const O=list('offs').filter(o=>o.b>=today()).sort((a,b)=>a.a<b.a?-1:1),A=people(),row=p=>`<button class="pr" data-a="pedit" data-id="${esc(p.id)}"><i style="background:${col(p.id)}"></i><b>${esc(p.name)}</b><strong></strong><strong>${ROLE[p.role]||''}${p.role==='alba'?` ${f(wage(p),0)}원`:''}</strong><small>${p.av?.length?p.av.map(w=>W[w]).join('·')+' 가능':'요일 상관없음'}${p.tm==='day'?' · 낮만':p.tm==='eve'?' · 저녁만':''}${p.max?` · 주 ${p.max}시간까지`:''}${p.in||p.out?`<br>${p.in?dot(p.in)+' 입사':''}${p.quit&&p.out?`${p.in?' ~ ':''}${dot(p.out)} 퇴사`:''}${p.in&&p.in<=today()?` (${ten(p.in,p.quit&&p.out&&p.out<today()?p.out:today())})`:''}`:''}</small></button>`,hl=A.filter(p=>!gone(p)&&p.hc&&p.hc<=addD(today(),30)),no=A.filter(p=>p.role!=='owner'&&(!p.in||gone(p)&&!p.out)).length;
- return head('직원','<button class="p" data-a="pnew">직원 추가</button>')+`<main>${hl.length?`<div class="wn">${hl.map(p=>`<p>${esc(p.name)} 보건증이 ${p.hc<today()?`${dot(p.hc)}에 끝났어요.`:`${dot(p.hc)}까지예요.`}</p>`).join('')}</div>`:''}${A.filter(p=>!gone(p)).map(row).join('')||'<p>아직 등록한 직원이 없어요.</p>'}${no?`<button data-a="pin" style="width:100%;margin-top:10px">입사일·퇴사일을 근무 기록으로 채우기</button><small>비어 있는 ${no}명만 채워요. 채운 뒤 틀린 날짜만 고치세요.</small>`:''}
+ return head('직원','<button class="p" data-a="pnew">직원 추가</button>')+`<main>${twins().length?`<div class="wn"><p>같은 이름이 두 번 있어요: <b>${twins().map(G=>esc(G[0].name)).join(', ')}</b></p><button class="p" data-a="same" style="width:100%;margin-top:6px">같은 사람이에요. 하나로 합치기</button></div>`:''}${hl.length?`<div class="wn">${hl.map(p=>`<p>${esc(p.name)} 보건증이 ${p.hc<today()?`${dot(p.hc)}에 끝났어요.`:`${dot(p.hc)}까지예요.`}</p>`).join('')}</div>`:''}${A.filter(p=>!gone(p)).map(row).join('')||'<p>아직 등록한 직원이 없어요.</p>'}${no?`<button data-a="pin" style="width:100%;margin-top:10px">입사일·퇴사일을 근무 기록으로 채우기</button><small>비어 있는 ${no}명만 채워요. 채운 뒤 틀린 날짜만 고치세요.</small>`:''}
  <h2>휴무 요청</h2><p class="s" style="margin:0 0 6px">직원이 요청하면 여기에 나와요. 자동 배정에서 빠지고, 그날 근무를 넣으면 알려 줘요.</p>${O.map(o=>`<div class="pr" style="grid-template-columns:14px minmax(0,1fr) auto"><i style="background:${col(o.p)}"></i><span><b>${esc(o.p?nm(o.p):o.from||'?')}</b> ${offD(o)} <span class="s">${esc(o.m||'')}</span>${o.st==='req'?'':` <span class="stt ${o.st}">${ST[o.st]||''}</span>`}</span>${o.st==='req'?`<span class="row" style="gap:4px;flex-wrap:nowrap"><button class="p" data-a="ost" data-id="${esc(o.id)}" data-v="ok" style="padding:4px 10px">승인</button><button data-a="ost" data-id="${esc(o.id)}" data-v="no" style="padding:4px 10px">거절</button></span>`:`<button class="t" data-a="odel" data-id="${esc(o.id)}">지우기</button>`}${!o.p&&o.from?'<small>관리에서 근무표 이름과 연결해 주세요</small>':''}</div>`).join('')}
  <div class="fm" style="margin-top:8px"><label>누가<select id="of-p">${act().map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label><label>이유<input id="of-m" placeholder="시험, 여행"></label><label>시작<input type="date" id="of-a"></label><label>끝(하루면 비워 두기)<input type="date" id="of-b"></label><button class="w" data-a="oadd">휴무 요청 추가</button></div>
  <h2>계산 기준</h2><div class="fm"><label>기본 시급(원)<input id="c-wage" class="n" data-c="wage" inputmode="numeric" value="${cfg.wage}"></label><label>알바비율 목표(%)<input id="c-goal" class="n" data-c="goal" inputmode="decimal" value="${cfg.goal}"></label><label class="c w"><input type="checkbox" id="c-paid" data-c="paid" ${cfg.paid?'checked':''}>휴게시간도 급여에 넣기</label></div>
@@ -210,6 +211,16 @@ const ACT={
  tsel:d=>{S.tid=d.id;render()},tnew:async()=>{const id=uid();if(await put('tpl',id,{n:'새 기본표',o:Date.now(),r:[]})){S.tid=id;render()}},
  tcopy:async()=>{const t=curTpl(),id=uid();if(await put('tpl',id,{n:t.n+' 복사',o:Date.now(),r:t.r.map(x=>({...x,id:uid()}))})){S.tid=id;render(true);toast('복사했어요. 아래에서 이름을 바꾸세요.')}},
  tdel:async()=>{const t=clone(curTpl());if(await put('tpl',t.id,{del:true})){render(true);toast(t.n+' 기본표를 지웠어요.',async()=>{await put('tpl',t.id,t);S.tid=t.id;render()})}},
+ /* 이름이 같은 사람을 근무 기록이 많은 쪽으로 합친다 */
+ same:async()=>{toast('합치는 중이에요.');let R;try{R=await WEB.range('2000-01-01','2999-12-31')}catch(e){return toast('근무 기록을 불러오지 못했어요. 연결을 확인해 주세요.')}
+  const cnt={},to={},old=[],W=[];for(const d in R)for(const x of R[d].s||[])cnt[x.p]=(cnt[x.p]||0)+1;
+  for(const G of twins()){G.sort((a,b)=>(cnt[b.id]||0)-(cnt[a.id]||0));const[k,...L]=G,n=clone(k);for(const p of L){to[p.id]=k.id;for(const a in p)if(!['id','o','c','old','quit','out'].includes(a)&&(n[a]==null||n[a]===''))n[a]=p[a];if(!p.quit){delete n.quit;delete n.out}old.push(['people',p.id,clone(p)]);W.push(['people',p.id,{...clone(p),del:true}])}old.push(['people',k.id,clone(k)]);W.push(['people',k.id,n])}
+  const sw=L=>L.map(x=>({...x,...(to[x.p]?{p:to[x.p]}:{}),...(to[x.o]?{o:to[x.o]}:{})})),hit=L=>(L||[]).some(x=>to[x.p]||to[x.o]);
+  for(const d in R)if(hit(R[d].s)){old.push(['days',d,clone(R[d])]);W.push(['days',d,{...clone(R[d]),s:sw(R[d].s)}])}
+  for(const t of tpls())if(hit(t.r)){old.push(['tpl',t.id,clone(t)]);W.push(['tpl',t.id,{...clone(t),r:sw(t.r)}])}
+  for(const o of list('offs'))if(to[o.p]&&o.uid==='owner'){old.push(['offs',o.id,clone(o)]);W.push(['offs',o.id,{...clone(o),p:to[o.p]}])}
+  const run=async X=>{let ok=true;for(let i=0;i<X.length;i+=10)ok=(await Promise.all(X.slice(i,i+10).map(([k,id,o])=>put(k,id,o)))).every(Boolean)&&ok;render();return ok};
+  if(!await run(W))return;await WEB.relink(to).catch(()=>{});toast('하나로 합쳤어요.',()=>run(old))},
  /* 비어 있는 입사일과 퇴사일을 근무 기록의 첫날과 마지막 날로 채운다. 근무표가 시작된 첫 주부터 있던 사람은 더 먼저 들어왔을 수 있어 비워 둔다 */
  pin:async()=>{toast('근무 기록을 찾는 중이에요.');let R;try{R=await WEB.range('2000-01-01','2999-12-31')}catch(e){return toast('근무 기록을 불러오지 못했어요. 연결을 확인해 주세요.')}
   const Ds=Object.keys(R).sort(),fd=Ds.find(d=>R[d].s?.some(x=>!x.x)),F={},Z={};if(!fd)return toast('근무 기록이 아직 없어요.');for(const d of Ds)if(d<=today())for(const x of R[d].s||[])if(x.p&&!x.x){F[x.p]??=d;Z[x.p]=d}
