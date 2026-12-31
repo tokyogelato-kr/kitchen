@@ -334,7 +334,7 @@ function live(fx){const r=S.draft,t=calc(r.items);$('#gauge').innerHTML=gauges(r
 function toast(m,undo){clearTimeout(tt);const T=$('#toast');T.textContent=m;if(undo){const b=document.createElement('button');b.textContent='되돌리기';b.onclick=()=>{T.hidden=true;undo()};T.append(b)}T.hidden=false;tt=setTimeout(()=>T.hidden=true,undo?8000:3000)}
 async function put(k,id,d){const why=window.WEB?.deny?.(k,id);if(why){toast(why);return false}const o={...d};delete o.id;try{await db.doc(k+'/'+id).set(o);if(over[k])over[k][id]=o;return true}catch(e){toast('저장하지 못했어요. 연결이나 편집 권한을 확인해 주세요.');return false}}
 async function syncPrice(id){const p=recs(id)[0],c=clone(all('ingredients').find(x=>x.id===id)||0);if(!p||!c||c.price===p.price&&c.size===p.size)return;c.price=p.price;c.size=p.size;delete c.pavg;if(await put('ingredients',id,c)&&S.ing?.id===id){S.ing.price=p.price;S.ing.size=p.size}}
-const go=v=>{S.view=v;if(location.hash!=='#'+v)try{history.replaceState(null,'','#'+v)}catch(e){}render(true)};
+const go=v=>{if(v!==S.view)$('#toast').hidden=true;S.view=v;if(location.hash!=='#'+v)try{history.replaceState(null,'','#'+v)}catch(e){}render(true)};
 const openRec=id=>{const r=all('recipes').find(x=>x.id===id);if(!r)return;S.id=id;S.fx=null;S.draft=clone(r);const vg=grp(r);if(vg)S.vsel={...S.vsel,[vg]:id};S.dirty=false;S.unlock=false;S.ask=false;S.mult=r.mult||1;S.done=[];S.tab='mix';go('recipe')};
 const nextName=n=>{const m=n.match(/^(.*?)(\s*[tT])(\d+)\s*$/);let b=m?m[1]+m[2]:n.trim()+' T',k=m?+m[3]+1:2;const N=new Set(all('recipes').map(r=>r.name.toLowerCase()));while(N.has((b+k).toLowerCase()))k++;return b+k};
 let ranks={},auto={};const rank0=r=>num(r.num)||ranks[r.id]?.n||0,rankOf=r=>boxOf(r)!=='main'?0:rank0(r)||auto[r.id]||0;
